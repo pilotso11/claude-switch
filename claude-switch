@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+
+import json
+import os
+import sys
+from pathlib import Path
+
+SETTINGS_FILE = Path.home() / ".claude" / "settings.json"
+
+ZAI_VARS = {
+    "ANTHROPIC_AUTH_TOKEN": "YOUR_Z_AI_API_TOKEN",
+    "ANTHROPIC_BASE_URL": "https://api.z.ai/api/anthropic",
+    "API_TIMEOUT_MS": "3000000"
+}
+
+def read_settings():
+    """Read the settings.json file."""
+    if not SETTINGS_FILE.exists():
+        return {}
+
+    try:
+        with open(SETTINGS_FILE, 'r') as f:
+            return json.load(f)
+    except json.JSONDecodeError:
+        print(f"Error: {SETTINGS_FILE} contains invalid JSON", file=sys.stderr)
+        sys.exit(1)
+
+def write_settings(settings):
+    """Write settings to the settings.json file."""
+    SETTINGS_FILE.parent.mkdir(parents=True, exist_ok=True)
+
+    with open(SETTINGS_FILE, 'w') as f:
+        json.dump(settings, f, indent=2)
+        f.write('\n')
+
+def get_current_env_vars(settings):
+    """Get the current z.ai related environment variables."""
+    env = settings.get("env", {})
+    current = {}
+    for key in ZAI_VARS.keys():
+        if key in env:
+            current[key] = env[key]
+    return current
+
+def show_help_and_status():
+    """Show help text and current settings."""
+    print("Usage: claude-switch [OPTION]")
+    print()
+    print("Options:")
+    print("  -zai      Add z.ai environment variables to Claude settings")
+    print("  -claude   Remove z.ai environment variables from Claude settings")
+    print("  (no args) Show this help and current settings")
+    print()
+
+    settings = read_settings()
+    current = get_current_env_vars(settings)
+
+    print("Current z.ai settings:")
+    if current:
+        print("  Status: ENABLED (using z.ai)")
+        for key, value in current.items():
+            # Mask the auth token for security
+            if key == "ANTHROPIC_AUTH_TOKEN":
+                masked = value[:8] + "..." + value[-4:] if len(value) > 12 else "***"
+                print(f"  {key}: {masked}")
+            else:
+                print(f"  {key}: {value}")
+    else:
+        print("  Status: DISABLED (using standard Claude)")
+        print("  No z.ai environment variables set")
+
+def add_zai_vars():
+    """Add z.ai environment variables."""
+    settings = read_settings()
+
+    if "env" not in settings:
+        settings["env"] = {}
+
+    settings["env"].update(ZAI_VARS)
+    write_settings(settings)
+
+    print("✓ z.ai environment variables added to Claude settings")
+    print("  Claude will now use z.ai API")
+
+def remove_zai_vars():
+    """Remove z.ai environment variables."""
+    settings = read_settings()
+
+    if "env" not in settings:
+        print("✓ No z.ai environment variables to remove")
+        return
+
+    removed_any = False
+    for key in ZAI_VARS.keys():
+        if key in settings["env"]:
+            del settings["env"][key]
+            removed_any = True
+
+    # Clean up empty env object
+    if not settings["env"]:
+        del settings["env"]
+
+    write_settings(settings)
+
+    if removed_any:
+        print("✓ z.ai environment variables removed from Claude settings")
+        print("  Claude will now use standard Anthropic API")
+    else:
+        print("✓ No z.ai environment variables were set")
+
+def main():
+    if len(sys.argv) == 1:
+        show_help_and_status()
+    elif len(sys.argv) == 2:
+        arg = sys.argv[1]
+        if arg == "-zai":
+            add_zai_vars()
+        elif arg == "-claude":
+            remove_zai_vars()
+        else:
+            print(f"Error: Unknown option '{arg}'", file=sys.stderr)
+            print()
+            show_help_and_status()
+            sys.exit(1)
+    else:
+        print("Error: Too many arguments", file=sys.stderr)
+        print()
+        show_help_and_status()
+        sys.exit(1)
+
+if __name__ == "__main__":
+    main()
