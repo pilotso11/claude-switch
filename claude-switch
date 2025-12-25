@@ -2,6 +2,7 @@
 
 import json
 import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -21,17 +22,33 @@ def read_settings():
     try:
         with open(SETTINGS_FILE, 'r') as f:
             return json.load(f)
-    except json.JSONDecodeError:
+    except json.JSONDecodeError as e:
         print(f"Error: {SETTINGS_FILE} contains invalid JSON", file=sys.stderr)
+        print(f"  {e}", file=sys.stderr)
+        sys.exit(1)
+    except OSError as e:
+        print(f"Error: Cannot read {SETTINGS_FILE}", file=sys.stderr)
+        print(f"  {e}", file=sys.stderr)
         sys.exit(1)
 
 def write_settings(settings):
     """Write settings to the settings.json file."""
-    SETTINGS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        SETTINGS_FILE.parent.mkdir(parents=True, exist_ok=True)
 
-    with open(SETTINGS_FILE, 'w') as f:
-        json.dump(settings, f, indent=2)
-        f.write('\n')
+        # Create backup if settings.json exists
+        if SETTINGS_FILE.exists():
+            backup_file = SETTINGS_FILE.parent / "settings.json.backup"
+            shutil.copy2(SETTINGS_FILE, backup_file)
+            print(f"  Backup created: {backup_file.name}")
+
+        with open(SETTINGS_FILE, 'w') as f:
+            json.dump(settings, f, indent=2)
+            f.write('\n')
+    except OSError as e:
+        print(f"Error: Cannot write to {SETTINGS_FILE}", file=sys.stderr)
+        print(f"  {e}", file=sys.stderr)
+        sys.exit(1)
 
 def get_current_env_vars(settings):
     """Get the current z.ai related environment variables."""
@@ -61,8 +78,12 @@ def show_help_and_status():
         for key, value in current.items():
             # Mask the auth token for security
             if key == "ANTHROPIC_AUTH_TOKEN":
-                masked = value[:8] + "..." + value[-4:] if len(value) > 12 else "***"
-                print(f"  {key}: {masked}")
+                try:
+                    value_str = str(value)
+                    masked = value_str[:8] + "..." + value_str[-4:] if len(value_str) > 12 else "***"
+                    print(f"  {key}: {masked}")
+                except Exception:
+                    print(f"  {key}: ***")
             else:
                 print(f"  {key}: {value}")
     else:

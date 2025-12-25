@@ -48,17 +48,17 @@ claude-switch -claude
 
 ## Configuration
 
-The script requires you to set your z.ai API token. After running `claude-switch -zai` for the first time, edit `~/.claude/settings.json` and replace `YOUR_Z_AI_API_TOKEN` with your actual z.ai API token:
+Before using `claude-switch -zai` for the first time, edit the `claude-switch` script and replace `YOUR_Z_AI_API_TOKEN` with your actual z.ai API token in the `ZAI_VARS` dictionary:
 
-```json
-{
-  "env": {
+```python
+ZAI_VARS = {
     "ANTHROPIC_AUTH_TOKEN": "your_actual_token_here",
     "ANTHROPIC_BASE_URL": "https://api.z.ai/api/anthropic",
     "API_TIMEOUT_MS": "3000000"
-  }
 }
 ```
+
+Alternatively, after running `claude-switch -zai`, you can edit `~/.claude/settings.json` directly to set your token.
 
 ## Development
 
