@@ -12,7 +12,8 @@ TESTS_FAILED=0
 
 # Test directory
 TEST_DIR=$(mktemp -d)
-export HOME="$TEST_DIR"
+export CLAUDE_SWITCH_HOME="$TEST_DIR"
+export Z_API_TOKEN="test_token_12345678"
 SETTINGS_FILE="$TEST_DIR/.claude/settings.json"
 
 echo -e "${YELLOW}Running claude-switch tests...${NC}"
@@ -93,6 +94,7 @@ assert_file_exists "$SETTINGS_FILE"
 # Test 5: Verify z.ai variables in settings
 assert_json_contains "$SETTINGS_FILE" "ANTHROPIC_BASE_URL" "https://api.z.ai/api/anthropic"
 assert_json_contains "$SETTINGS_FILE" "API_TIMEOUT_MS" "3000000"
+assert_json_contains "$SETTINGS_FILE" "ANTHROPIC_AUTH_TOKEN" "test_token_12345678"
 
 # Test 6: Remove z.ai variables
 if ./claude-switch -claude > /dev/null 2>&1; then
@@ -129,6 +131,59 @@ if ./claude-switch -invalid > /dev/null 2>&1; then
 else
     echo -e "${GREEN}✓ Invalid argument returns error${NC}"
     ((TESTS_PASSED++))
+fi
+
+# Test 11: Error when Z_API_TOKEN is not set
+unset Z_API_TOKEN
+if ./claude-switch -zai > /dev/null 2>&1; then
+    echo -e "${RED}✗ Should error when Z_API_TOKEN not set${NC}"
+    ((TESTS_FAILED++))
+else
+    echo -e "${GREEN}✓ Errors when Z_API_TOKEN not set${NC}"
+    ((TESTS_PASSED++))
+fi
+# Restore Z_API_TOKEN for cleanup
+export Z_API_TOKEN="test_token_12345678"
+
+# Test 12: Backup file is created
+./claude-switch -zai > /dev/null 2>&1
+BACKUP_FILE="$TEST_DIR/.claude/settings.json.backup"
+if [ -f "$BACKUP_FILE" ]; then
+    echo -e "${GREEN}✓ Backup file created${NC}"
+    ((TESTS_PASSED++))
+else
+    echo -e "${RED}✗ Backup file not created${NC}"
+    ((TESTS_FAILED++))
+fi
+
+# Test 13: Backup contains previous settings
+# First create a settings file with specific content
+echo '{"env":{"OLD_VAR":"old_value"}}' > "$SETTINGS_FILE"
+./claude-switch -zai > /dev/null 2>&1
+if grep -q "OLD_VAR" "$BACKUP_FILE"; then
+    echo -e "${GREEN}✓ Backup contains previous settings${NC}"
+    ((TESTS_PASSED++))
+else
+    echo -e "${RED}✗ Backup does not contain previous settings${NC}"
+    ((TESTS_FAILED++))
+fi
+
+# Test 14: --version flag works
+if ./claude-switch --version | grep -q "claude-switch"; then
+    echo -e "${GREEN}✓ --version flag works${NC}"
+    ((TESTS_PASSED++))
+else
+    echo -e "${RED}✗ --version flag failed${NC}"
+    ((TESTS_FAILED++))
+fi
+
+# Test 15: -v flag works
+if ./claude-switch -v | grep -q "claude-switch"; then
+    echo -e "${GREEN}✓ -v flag works${NC}"
+    ((TESTS_PASSED++))
+else
+    echo -e "${RED}✗ -v flag failed${NC}"
+    ((TESTS_FAILED++))
 fi
 
 # Cleanup

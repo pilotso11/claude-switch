@@ -6,11 +6,19 @@ import shutil
 import sys
 from pathlib import Path
 
-SETTINGS_FILE = Path.home() / ".claude" / "settings.json"
+__version__ = "1.0.0"
+
+# Allow overriding home directory for testing
+HOME_DIR = Path(os.environ.get("CLAUDE_SWITCH_HOME", Path.home()))
+SETTINGS_FILE = HOME_DIR / ".claude" / "settings.json"
+
+# z.ai environment variables
+Z_API_TOKEN = os.environ.get("Z_API_TOKEN")
+Z_API_URL= "https://api.z.ai/api/anthropic"  # Default location for z.ai Anthropic API
 
 ZAI_VARS = {
-    "ANTHROPIC_AUTH_TOKEN": "YOUR_Z_AI_API_TOKEN",
-    "ANTHROPIC_BASE_URL": "https://api.z.ai/api/anthropic",
+    "ANTHROPIC_AUTH_TOKEN": Z_API_TOKEN,
+    "ANTHROPIC_BASE_URL": Z_API_URL,
     "API_TIMEOUT_MS": "3000000"
 }
 
@@ -64,9 +72,10 @@ def show_help_and_status():
     print("Usage: claude-switch [OPTION]")
     print()
     print("Options:")
-    print("  -zai      Add z.ai environment variables to Claude settings")
-    print("  -claude   Remove z.ai environment variables from Claude settings")
-    print("  (no args) Show this help and current settings")
+    print("  -zai       Add z.ai environment variables to Claude settings")
+    print("  -claude    Remove z.ai environment variables from Claude settings")
+    print("  -v, --version  Show version information")
+    print("  (no args)  Show this help and current settings")
     print()
 
     settings = read_settings()
@@ -92,6 +101,17 @@ def show_help_and_status():
 
 def add_zai_vars():
     """Add z.ai environment variables."""
+    # Check if Z_API_TOKEN is set
+    if not Z_API_TOKEN:
+        print("Error: Z_API_TOKEN environment variable is not set", file=sys.stderr)
+        print()
+        print("Please set your z.ai API token:", file=sys.stderr)
+        print("  export Z_API_TOKEN='your_token_here'", file=sys.stderr)
+        print()
+        print("Then add this to your shell profile (~/.bashrc, ~/.zshrc, etc.)", file=sys.stderr)
+        print("to make it persistent across sessions.", file=sys.stderr)
+        sys.exit(1)
+
     settings = read_settings()
 
     if "env" not in settings:
@@ -138,6 +158,8 @@ def main():
             add_zai_vars()
         elif arg == "-claude":
             remove_zai_vars()
+        elif arg == "--version" or arg == "-v":
+            print(f"claude-switch {__version__}")
         else:
             print(f"Error: Unknown option '{arg}'", file=sys.stderr)
             print()

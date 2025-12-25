@@ -38,8 +38,10 @@ if [ "$VERSION" = "latest" ]; then
     DOWNLOAD_URL="https://raw.githubusercontent.com/$REPO/main/claude-switch"
     echo "Downloading latest version..."
 else
-    DOWNLOAD_URL="https://raw.githubusercontent.com/$REPO/$VERSION/claude-switch"
-    echo "Downloading version $VERSION..."
+    # Support both '1.0.0' and 'v1.0.0' format
+    VERSION_TAG="${VERSION#v}"
+    DOWNLOAD_URL="https://raw.githubusercontent.com/$REPO/v$VERSION_TAG/claude-switch"
+    echo "Downloading version $VERSION_TAG..."
 fi
 
 # Download the script
@@ -77,6 +79,52 @@ if [ -n "${ZSH_VERSION:-}" ] || [ -n "${BASH_VERSION:-}" ]; then
     elif [ -f "$HOME/.cshrc" ]; then
         SHELL_CONFIG="$HOME/.cshrc"
     fi
+fi
+
+# Check for Z_API_TOKEN and prompt if not set
+if [ -z "${Z_API_TOKEN:-}" ]; then
+    echo
+    echo -e "${YELLOW}Z_API_TOKEN environment variable is not set.${NC}"
+    echo "This is required for claude-switch to work with z.ai."
+    echo
+    read -p "Enter your z.ai API token (or press Enter to skip): " -r USER_TOKEN
+
+    if [ -n "$USER_TOKEN" ]; then
+        if [ -n "$SHELL_CONFIG" ]; then
+            # Check if Z_API_TOKEN is already in config
+            if ! grep -q "Z_API_TOKEN" "$SHELL_CONFIG" 2>/dev/null; then
+                echo "" >> "$SHELL_CONFIG"
+                echo "# Added by claude-switch installer - z.ai API token" >> "$SHELL_CONFIG"
+
+                case "$SHELL_CONFIG" in
+                    *.cshrc)
+                        echo "setenv Z_API_TOKEN '$USER_TOKEN'" >> "$SHELL_CONFIG"
+                        ;;
+                    *)
+                        echo "export Z_API_TOKEN='$USER_TOKEN'" >> "$SHELL_CONFIG"
+                        ;;
+                esac
+
+                echo -e "${GREEN}✓ Z_API_TOKEN added to $SHELL_CONFIG${NC}"
+                echo
+                echo -e "${YELLOW}Please run the following command or restart your shell:${NC}"
+                echo "  source $SHELL_CONFIG"
+            else
+                echo -e "${YELLOW}  Z_API_TOKEN already present in $SHELL_CONFIG${NC}"
+            fi
+        else
+            echo
+            echo -e "${YELLOW}No shell config file found. Please add the following to your shell profile:${NC}"
+            echo "  export Z_API_TOKEN='$USER_TOKEN'"
+        fi
+    else
+        echo
+        echo -e "${YELLOW}Skipped. You can set Z_API_TOKEN later by adding to your shell profile:${NC}"
+        echo "  export Z_API_TOKEN='your_token_here'"
+    fi
+else
+    echo
+    echo -e "${GREEN}✓ Z_API_TOKEN is already set${NC}"
 fi
 
 # Add to PATH if not already there

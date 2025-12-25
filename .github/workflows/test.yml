@@ -29,6 +29,8 @@ jobs:
     - name: Test script execution
       run: |
         chmod +x claude-switch
+        export Z_API_TOKEN="test_token_for_ci"
+        export CLAUDE_SWITCH_HOME="$HOME/test-claude-switch"
         ./claude-switch
         ./claude-switch -zai
         ./claude-switch -claude

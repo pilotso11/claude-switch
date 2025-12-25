@@ -1,0 +1,84 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v6
+
+    - name: Extract version from tag
+      id: get_version
+      run: |
+        # Get version from git tag (remove 'v' prefix if present)
+        VERSION=${GITHUB_REF#refs/tags/v}
+        echo "version=$VERSION" >> $GITHUB_OUTPUT
+        echo "Tag version: $VERSION"
+
+    - name: Update version in script
+      run: |
+        VERSION="${{ steps.get_version.outputs.version }}"
+        # Update __version__ in claude-switch script
+        sed -i "s/__version__ = \".*\"/__version__ = \"$VERSION\"/" claude-switch
+        # Verify the change
+        grep "__version__" claude-switch
+
+    - name: Set up Python
+      uses: actions/setup-python@v6
+      with:
+        python-version: '3.12'
+
+    - name: Run tests
+      run: ./tests/test.sh
+
+    - name: Verify version output
+      run: |
+        VERSION="${{ steps.get_version.outputs.version }}"
+        SCRIPT_VERSION=$(./claude-switch --version)
+        echo "Script version: $SCRIPT_VERSION"
+        echo "Expected version: claude-switch $VERSION"
+        [[ "$SCRIPT_VERSION" == "claude-switch $VERSION" ]] || {
+          echo "Version mismatch!"
+          exit 1
+        }
+
+    - name: Create release artifact with version
+      run: |
+        VERSION="${{ steps.get_version.outputs.version }}"
+        mkdir -p release
+        cp claude-switch release/
+        cp install.sh release/
+        echo "Release artifacts prepared for version $VERSION"
+
+    - name: Create GitHub Release
+      uses: softprops/action-gh-release@v2
+      with:
+        body: |
+          ## Release ${{ steps.get_version.outputs.version }}
+
+          ### Installation
+          ```bash
+          curl -sSL https://raw.githubusercontent.com/pilotso11/claude-switch/main/install.sh | bash
+          ```
+
+          Or install this specific version:
+          ```bash
+          curl -sSL https://raw.githubusercontent.com/pilotso11/claude-switch/v${{ steps.get_version.outputs.version }}/install.sh | bash
+          ```
+
+          ### Changes
+          See the commit history for details.
+
+        files: |
+          release/claude-switch
+          release/install.sh
+        draft: false
+        prerelease: false
