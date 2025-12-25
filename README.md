@@ -39,6 +39,11 @@ curl -sSL https://raw.githubusercontent.com/pilotso11/claude-switch/main/install
 # Show current status and help
 claude-switch
 
+# Show version
+claude-switch --version
+# or
+claude-switch -v
+
 # Switch to z.ai API
 claude-switch -zai
 
@@ -46,19 +51,39 @@ claude-switch -zai
 claude-switch -claude
 ```
 
+### Advanced Usage
+
+You can override the home directory by setting `CLAUDE_SWITCH_HOME` (useful for testing):
+
+```bash
+export CLAUDE_SWITCH_HOME="/custom/path"
+claude-switch -zai
+```
+
 ## Configuration
 
-The script requires you to set your z.ai API token. After running `claude-switch -zai` for the first time, edit `~/.claude/settings.json` and replace `YOUR_Z_AI_API_TOKEN` with your actual z.ai API token:
+`claude-switch` requires your z.ai API token to be set as the `Z_API_TOKEN` environment variable.
 
-```json
-{
-  "env": {
-    "ANTHROPIC_AUTH_TOKEN": "your_actual_token_here",
-    "ANTHROPIC_BASE_URL": "https://api.z.ai/api/anthropic",
-    "API_TIMEOUT_MS": "3000000"
-  }
-}
+### Setting your z.ai API token
+
+Add the following to your shell profile (~/.bashrc, ~/.zshrc, ~/.profile, or ~/.cshrc):
+
+**For bash/zsh:**
+```bash
+export Z_API_TOKEN='your_z_ai_api_token_here'
 ```
+
+**For csh/tcsh:**
+```csh
+setenv Z_API_TOKEN 'your_z_ai_api_token_here'
+```
+
+After adding this, reload your shell configuration:
+```bash
+source ~/.bashrc   # or ~/.zshrc, ~/.profile, etc.
+```
+
+The install script will prompt you for your token if `Z_API_TOKEN` is not already set.
 
 ## Development
 

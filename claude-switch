@@ -2,14 +2,23 @@
 
 import json
 import os
+import shutil
 import sys
 from pathlib import Path
 
-SETTINGS_FILE = Path.home() / ".claude" / "settings.json"
+__version__ = "1.0.0"
+
+# Allow overriding home directory for testing
+HOME_DIR = Path(os.environ.get("CLAUDE_SWITCH_HOME", Path.home()))
+SETTINGS_FILE = HOME_DIR / ".claude" / "settings.json"
+
+# z.ai environment variables
+Z_API_TOKEN = os.environ.get("Z_API_TOKEN")
+Z_API_URL= "https://api.z.ai/api/anthropic"  # Default location for z.ai Anthropic API
 
 ZAI_VARS = {
-    "ANTHROPIC_AUTH_TOKEN": "YOUR_Z_AI_API_TOKEN",
-    "ANTHROPIC_BASE_URL": "https://api.z.ai/api/anthropic",
+    "ANTHROPIC_AUTH_TOKEN": Z_API_TOKEN,
+    "ANTHROPIC_BASE_URL": Z_API_URL,
     "API_TIMEOUT_MS": "3000000"
 }
 
@@ -21,17 +30,33 @@ def read_settings():
     try:
         with open(SETTINGS_FILE, 'r') as f:
             return json.load(f)
-    except json.JSONDecodeError:
+    except json.JSONDecodeError as e:
         print(f"Error: {SETTINGS_FILE} contains invalid JSON", file=sys.stderr)
+        print(f"  {e}", file=sys.stderr)
+        sys.exit(1)
+    except OSError as e:
+        print(f"Error: Cannot read {SETTINGS_FILE}", file=sys.stderr)
+        print(f"  {e}", file=sys.stderr)
         sys.exit(1)
 
 def write_settings(settings):
     """Write settings to the settings.json file."""
-    SETTINGS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        SETTINGS_FILE.parent.mkdir(parents=True, exist_ok=True)
 
-    with open(SETTINGS_FILE, 'w') as f:
-        json.dump(settings, f, indent=2)
-        f.write('\n')
+        # Create backup if settings.json exists
+        if SETTINGS_FILE.exists():
+            backup_file = SETTINGS_FILE.parent / "settings.json.backup"
+            shutil.copy2(SETTINGS_FILE, backup_file)
+            print(f"  Backup created: {backup_file.name}")
+
+        with open(SETTINGS_FILE, 'w') as f:
+            json.dump(settings, f, indent=2)
+            f.write('\n')
+    except OSError as e:
+        print(f"Error: Cannot write to {SETTINGS_FILE}", file=sys.stderr)
+        print(f"  {e}", file=sys.stderr)
+        sys.exit(1)
 
 def get_current_env_vars(settings):
     """Get the current z.ai related environment variables."""
@@ -47,9 +72,10 @@ def show_help_and_status():
     print("Usage: claude-switch [OPTION]")
     print()
     print("Options:")
-    print("  -zai      Add z.ai environment variables to Claude settings")
-    print("  -claude   Remove z.ai environment variables from Claude settings")
-    print("  (no args) Show this help and current settings")
+    print("  -zai       Add z.ai environment variables to Claude settings")
+    print("  -claude    Remove z.ai environment variables from Claude settings")
+    print("  -v, --version  Show version information")
+    print("  (no args)  Show this help and current settings")
     print()
 
     settings = read_settings()
@@ -61,8 +87,12 @@ def show_help_and_status():
         for key, value in current.items():
             # Mask the auth token for security
             if key == "ANTHROPIC_AUTH_TOKEN":
-                masked = value[:8] + "..." + value[-4:] if len(value) > 12 else "***"
-                print(f"  {key}: {masked}")
+                try:
+                    value_str = str(value)
+                    masked = value_str[:8] + "..." + value_str[-4:] if len(value_str) > 12 else "***"
+                    print(f"  {key}: {masked}")
+                except Exception:
+                    print(f"  {key}: ***")
             else:
                 print(f"  {key}: {value}")
     else:
@@ -71,6 +101,17 @@ def show_help_and_status():
 
 def add_zai_vars():
     """Add z.ai environment variables."""
+    # Check if Z_API_TOKEN is set
+    if not Z_API_TOKEN:
+        print("Error: Z_API_TOKEN environment variable is not set", file=sys.stderr)
+        print()
+        print("Please set your z.ai API token:", file=sys.stderr)
+        print("  export Z_API_TOKEN='your_token_here'", file=sys.stderr)
+        print()
+        print("Then add this to your shell profile (~/.bashrc, ~/.zshrc, etc.)", file=sys.stderr)
+        print("to make it persistent across sessions.", file=sys.stderr)
+        sys.exit(1)
+
     settings = read_settings()
 
     if "env" not in settings:
@@ -117,6 +158,8 @@ def main():
             add_zai_vars()
         elif arg == "-claude":
             remove_zai_vars()
+        elif arg == "--version" or arg == "-v":
+            print(f"claude-switch {__version__}")
         else:
             print(f"Error: Unknown option '{arg}'", file=sys.stderr)
             print()
